@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Baseball Game</title>
+<style>
+  body { margin: 0; overflow: hidden; background: black; }
+  canvas { display: block; margin: auto; background: black; }
+</style>
+</head>
+<body>
+<canvas id="gameCanvas" width="800" height="600"></canvas>
+<script>
+const canvas = document.getElementById("gameCanvas");
+const ctx = canvas.getContext("2d");
+
+const screenWidth = canvas.width;
+const screenHeight = canvas.height;
+
+// Bat sprite (vertical spritesheet)
+const batImg = new Image();
+batImg.src = "Swing.png"; // vertical spritesheet with 2 frames
+const batWidth = 100;
+const batHeight = 100;
+let batX = screenWidth - 50 - batWidth;
+let batY = screenHeight/2 - batHeight/2;
+let batFrame = 0;
+let swingStartTime = 0;
+
+// Baseball sprite
+const ballImg = new Image();
+ballImg.src = "baseball.png";
+const ballWidth = 80;
+const ballHeight = 80;
+let ballX = 50;
+let ballY = screenHeight/2 - ballHeight/2;
+let ballDX = 2;
+
+// Collision debounce
+let lastHitTime = -5000;
+const hitDebounce = 5000; // 5 seconds
+
+// Keyboard
+let spacePressed = false;
+document.addEventListener("keydown", e => {
+    if (e.code === "Space" && batFrame === 0) {
+        batFrame = 1;
+        swingStartTime = performance.now();
+    }
+});
+
+// Game loop
+function gameLoop(timestamp) {
+    // Update bat frame
+    if (batFrame === 1 && timestamp - swingStartTime >= 500) {
+        batFrame = 0;
+    }
+
+    // Move baseball
+    ballX += ballDX;
+
+    // Keep baseball in bounds
+    if (ballX < 0) {
+        ballX = 0;
+        ballDX *= -1;
+    } else if (ballX + ballWidth > screenWidth) {
+        ballX = screenWidth - ballWidth;
+        ballDX *= -1;
+    }
+
+    // Bat collision
+    if (batFrame === 1 &&
+        ballX < batX + batWidth &&
+        ballX + ballWidth > batX &&
+        ballY < batY + batHeight &&
+        ballY + ballHeight > batY) {
+
+        if (timestamp - lastHitTime >= hitDebounce) {
+            // Move ball out of collision along current direction
+            if (ballDX > 0) ballX = batX - ballWidth - 1;
+            else ballX = batX + batWidth + 1;
+
+            // Reverse direction
+            ballDX *= -1;
+            lastHitTime = timestamp;
+        }
+    }
+
+    // Draw
+    ctx.clearRect(0, 0, screenWidth, screenHeight);
+
+    // Draw bat frame from vertical spritesheet
+    ctx.drawImage(
+        batImg,
+        0, batFrame * 50, 50, 50,    // source rect (original sprite size)
+        batX, batY, batWidth, batHeight // destination rect (scaled)
+    );
+
+    // Draw baseball
+    ctx.drawImage(ballImg, ballX, ballY, ballWidth, ballHeight);
+
+    requestAnimationFrame(gameLoop);
+}
+
+// Start when images are loaded
+batImg.onload = () => {
+    ballImg.onload = () => {
+        requestAnimationFrame(gameLoop);
+    }
+}
+</script>
+</body>
+</html>
